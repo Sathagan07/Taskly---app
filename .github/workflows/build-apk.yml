@@ -1,0 +1,75 @@
+name: Build Taskly Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    name: Build Release APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Configure google-services.json (from GitHub Secret or fallback)
+        run: |
+          mkdir -p android/app
+          if [ -n "${{ secrets.GOOGLE_SERVICES_JSON }}" ]; then
+            echo "${{ secrets.GOOGLE_SERVICES_JSON }}" | base64 --decode > android/app/google-services.json
+            echo "Decoded GOOGLE_SERVICES_JSON secret."
+          elif [ ! -f android/app/google-services.json ]; then
+            cat << 'EOF' > android/app/google-services.json
+          {
+            "project_info": {
+              "project_number": "123456789000",
+              "project_id": "taskly-demo-placeholder",
+              "storage_bucket": "taskly-demo-placeholder.appspot.com"
+            },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:123456789000:android:0000000000000000",
+                  "android_client_info": {
+                    "package_name": "com.taskly.app"
+                  }
+                },
+                "api_key": [
+                  {
+                    "current_key": "AIzaSyPlaceholderKeyReplaceWithFirebase"
+                  }
+                ]
+              }
+            ],
+            "configuration_version": "1"
+          }
+          EOF
+            echo "Created placeholder google-services.json for CI build."
+          fi
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Build Android Release APK
+        run: flutter build apk --release
+
+      - name: Upload Taskly APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: taskly-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
