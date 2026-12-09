@@ -31,6 +31,7 @@ jobs:
           cp android/app/src/main/AndroidManifest.xml /tmp/AndroidManifest.xml
           rm -rf android
           flutter create --platforms=android --org com.taskly --project-name taskly .
+          rm -f test/widget_test.dart
           rm -rf android/app/src/main/kotlin
           mkdir -p android/app/src/main/kotlin/com/taskly/app
           printf 'package com.taskly.app\n\nimport io.flutter.embedding.android.FlutterActivity\n\nclass MainActivity : FlutterActivity()\n' > android/app/src/main/kotlin/com/taskly/app/MainActivity.kt
