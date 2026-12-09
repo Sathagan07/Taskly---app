@@ -26,40 +26,23 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Configure google-services.json (from GitHub Secret or fallback)
+      - name: Generate full Android resources and Gradle wrapper
         run: |
-          mkdir -p android/app
-          if [ -n "${{ secrets.GOOGLE_SERVICES_JSON }}" ]; then
-            echo "${{ secrets.GOOGLE_SERVICES_JSON }}" | base64 --decode > android/app/google-services.json
-            echo "Decoded GOOGLE_SERVICES_JSON secret."
-          elif [ ! -f android/app/google-services.json ]; then
-            cat << 'EOF' > android/app/google-services.json
-          {
-            "project_info": {
-              "project_number": "123456789000",
-              "project_id": "taskly-demo-placeholder",
-              "storage_bucket": "taskly-demo-placeholder.appspot.com"
-            },
-            "client": [
-              {
-                "client_info": {
-                  "mobilesdk_app_id": "1:123456789000:android:0000000000000000",
-                  "android_client_info": {
-                    "package_name": "com.taskly.app"
-                  }
-                },
-                "api_key": [
-                  {
-                    "current_key": "AIzaSyPlaceholderKeyReplaceWithFirebase"
-                  }
-                ]
-              }
-            ],
-            "configuration_version": "1"
-          }
-          EOF
-            echo "Created placeholder google-services.json for CI build."
-          fi
+          cp android/app/src/main/AndroidManifest.xml /tmp/AndroidManifest.xml
+          rm -rf android
+          flutter create --platforms=android --org com.taskly --project-name taskly .
+          rm -rf android/app/src/main/kotlin
+          mkdir -p android/app/src/main/kotlin/com/taskly/app
+          printf 'package com.taskly.app\n\nimport io.flutter.embedding.android.FlutterActivity\n\nclass MainActivity : FlutterActivity()\n' > android/app/src/main/kotlin/com/taskly/app/MainActivity.kt
+          cp /tmp/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          python3 -c 'import pathlib; p=pathlib.Path("android/settings.gradle.kts"); s=p.read_text(); s=s.replace("id(\"dev.flutter.flutter-plugin-loader\") version \"1.0.0\"", "id(\"dev.flutter.flutter-plugin-loader\") version \"1.0.0\"\n    id(\"com.google.gms.google-services\") version \"4.4.2\" apply false") if "google-services" not in s else s; p.write_text(s)'
+          python3 -c 'import pathlib; p=pathlib.Path("android/app/build.gradle.kts"); b=p.read_text(); b=b.replace("id(\"dev.flutter.flutter-gradle-plugin\")", "id(\"dev.flutter.flutter-gradle-plugin\")\n    id(\"com.google.gms.google-services\")") if "google-services" not in b else b; b=b.replace("com.taskly.taskly", "com.taskly.app").replace("minSdk = flutter.minSdkVersion", "minSdk = 23\n        multiDexEnabled = true").replace("compileOptions {", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true"); b += "\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")\n}\n" if "desugar_jdk_libs" not in b else ""; p.write_text(b)'
+
+      - name: Configure google-services.json
+        env:
+          GS_SECRET: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          python3 -c 'import os, base64, json; out="android/app/google-services.json"; sec=os.environ.get("GS_SECRET","").strip(); open(out,"wb").write(base64.b64decode(sec)) if sec else (json.dump({"project_info":{"project_number":"123456789000","project_id":"taskly-demo-placeholder","storage_bucket":"taskly-demo-placeholder.appspot.com"},"client":[{"client_info":{"mobilesdk_app_id":"1:123456789000:android:0000000000000000","android_client_info":{"package_name":"com.taskly.app"}},"api_key":[{"current_key":"AIzaSyPlaceholderKeyReplaceWithFirebase"}]}],"configuration_version":"1"}, open(out,"w"), indent=2) if not os.path.exists(out) else None)'
 
       - name: Install Flutter dependencies
         run: flutter pub get

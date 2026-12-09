@@ -328,7 +328,7 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                 children: [
                   Expanded(
                     child: DropdownButtonFormField<String>(
-                      initialValue: _recurrence,
+                      value: _recurrence,
                       decoration: const InputDecoration(
                         labelText: 'Repeat Schedule',
                         prefixIcon: Icon(Icons.repeat_rounded),

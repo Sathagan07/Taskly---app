@@ -216,7 +216,7 @@ class _EditTaskScreenState extends State<EditTaskScreen> {
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
-                initialValue: _recurrence,
+                value: _recurrence,
                 decoration: const InputDecoration(
                   labelText: 'Repeat Schedule',
                   prefixIcon: Icon(Icons.repeat_rounded),
